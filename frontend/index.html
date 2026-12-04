@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="cs" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Antigravity Sync – Synchronizace mezi PC</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script>window.__SYNC_TOKEN__ = "__SYNC_TOKEN__";</script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Horní lišta -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">AG</div>
+        <div>
+          <h1>Antigravity Sync</h1>
+          <p class="subtitle">Synchronizace v rámci jednoho účtu · Desktop 2.0 · IDE · CLI</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" role="tablist">
+        <button class="nav-btn active" data-view="sync">Synchronizace</button>
+        <button class="nav-btn" data-view="autosync">⏱️ Automatika <span id="nav-auto-pill" class="pill-mini">VYP</span></button>
+        <button class="nav-btn" data-view="settings">Mapování cest &amp; Nastavení</button>
+        <button class="nav-btn" data-view="backups">Zálohy &amp; Obnovení <span id="nav-backup-count" class="pill-mini">0</span></button>
+      </nav>
+
+      <div class="topbar-actions">
+        <div id="machine-badge" class="status-chip" title="Aktuální počítač">Načítám…</div>
+        <div id="process-badge" class="status-chip" title="Stav procesů Antigravity">Kontroluji procesy…</div>
+        <button id="btn-rescan" class="btn btn-ghost" title="Znovu naskenovat soubory">↻ Obnovit</button>
+        <button id="btn-theme" class="btn btn-ghost" title="Přepnout světlý/tmavý režim">◐</button>
+      </div>
+    </header>
+
+    <!-- Toast notifikace -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- =================================================================== -->
+    <!-- POHLED 1: SYNCHRONIZACE (výběr vlevo + 3 přenosy vpravo)            -->
+    <!-- =================================================================== -->
+    <main id="view-sync" class="view active">
+      <div class="sync-grid">
+        <!-- LEVÝ PANEL: Výběr položek na tomto PC -->
+        <section class="panel items-panel">
+          <div class="panel-header">
+            <div>
+              <h2>1. Vyber položky na tomto PC</h2>
+              <p class="muted" id="selection-summary">Načítám položky…</p>
+            </div>
+            <button id="btn-save-selection" class="btn btn-secondary btn-sm">💾 Uložit výběr</button>
+          </div>
+
+          <!-- Rychlé presety -->
+          <div class="presets-bar">
+            <span class="bar-label">Rychlý výběr:</span>
+            <button class="chip-btn" data-preset="recommended">Doporučené (bez chatů)</button>
+            <button class="chip-btn" data-preset="core">Pravidla, skilly a MCP</button>
+            <button class="chip-btn" data-preset="ide">Jen IDE + rozšíření</button>
+            <button class="chip-btn" data-preset="recent15">Doporučené + 15 chatů</button>
+            <button class="chip-btn" data-preset="all">Komplet vše</button>
+            <button class="chip-btn chip-danger" data-preset="none">Zrušit vše</button>
+            <button class="chip-btn" id="btn-expand-all">Rozbalit vše</button>
+            <button class="chip-btn" id="btn-collapse-all">Sbalit vše</button>
+          </div>
+
+          <!-- Hledání a filtr povrchů -->
+          <div class="filter-bar">
+            <input type="search" id="item-search" class="input" placeholder="Hledat pravidlo, skill, MCP server, rozšíření nebo konverzaci…" />
+            <div class="surface-pills">
+              <button class="pill-filter active" data-surface="all">Vše</button>
+              <button class="pill-filter" data-surface="core">Jádro</button>
+              <button class="pill-filter" data-surface="desktop">Desktop</button>
+              <button class="pill-filter" data-surface="ide">IDE</button>
+              <button class="pill-filter" data-surface="cli">CLI</button>
+            </div>
+          </div>
+
+          <!-- Strom kategorií s checkboxy -->
+          <div id="categories-list" class="categories-list">
+            <div class="empty-state">Skenuji složky Antigravity…</div>
+          </div>
+        </section>
+
+        <!-- PRAVÝ PANEL: 3 přenosy (GitHub, Cloud, ZIP/.agysync) -->
+        <section class="panel transport-panel">
+          <div class="panel-header">
+            <div>
+              <h2>2. Zvol způsob přenosu</h2>
+              <p class="muted">Exportuj vybrané položky nebo načti a porovnej data z druhého PC</p>
+            </div>
+          </div>
+
+          <div class="transport-tabs">
+            <button class="t-tab active" data-transport="git">
+              <span class="t-icon">🐙</span>
+              <span>GitHub / Git</span>
+            </button>
+            <button class="t-tab" data-transport="cloud">
+              <span class="t-icon">☁️</span>
+              <span>Cloud složka</span>
+            </button>
+            <button class="t-tab" data-transport="package">
+              <span class="t-icon">🔐</span>
+              <span>ZIP / .agysync</span>
+            </button>
+          </div>
+
+          <!-- TAB A: GITHUB / GIT -->
+          <div id="transport-git" class="transport-body active">
+            <div class="info-box">
+              Ideální přes <strong>soukromý GitHub repozitář</strong>. Verzované změny, čitelné diffy a ochrana proti úniku tokenů.
+            </div>
+
+            <div class="field">
+              <label for="git-repo-dir">Lokální složka synchronizačního repozitáře</label>
+              <div class="input-row">
+                <input type="text" id="git-repo-dir" class="input" placeholder="C:\Users\...\git-repo" />
+                <button class="btn btn-secondary btn-sm" id="btn-browse-git">Vybrat…</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="git-remote-url">URL soukromého GitHub / GitLab repozitáře (volitelné pro lokální test)</label>
+              <input type="text" id="git-remote-url" class="input" placeholder="https://github.com/tvuj-ucet/antigravity-sync-data.git" />
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="git-branch">Větev</label>
+                <input type="text" id="git-branch" class="input" value="main" />
+              </div>
+              <div class="field" style="flex: 2">
+                <label for="git-commit-msg">Commit zpráva</label>
+                <input type="text" id="git-commit-msg" class="input" value="údržba: synchronizace konfigurace Antigravity" />
+              </div>
+            </div>
+
+            <label class="toggle-row">
+              <input type="checkbox" id="git-redact" checked />
+              <span><strong>Redigovat citlivé API klíče/tokeny</strong> při exportu do Gitu (při importu se zachovají lokální tokeny)</span>
+            </label>
+
+            <div id="git-status-card" class="status-card">Stav repozitáře se načítá…</div>
+
+            <div class="action-stack">
+              <button id="btn-git-init" class="btn btn-secondary">⚙️ Připravit / Naklonovat repozitář</button>
+              <button id="btn-git-export" class="btn btn-primary">⬆️ Exportovat vybrané + Commit + Push</button>
+              <button id="btn-git-pull" class="btn btn-accent">⬇️ Stáhnout (Pull) &amp; Porovnat k importu</button>
+            </div>
+            <pre id="git-log" class="mini-log hidden"></pre>
+          </div>
+
+          <!-- TAB B: CLOUDOVÁ SLOŽKA -->
+          <div id="transport-cloud" class="transport-body">
+            <div class="info-box">
+              Synchronizace přes <strong>OneDrive, Google Drive, Dropbox, NAS nebo flashku</strong>. Bezpečně vytváří čistý snapshot (nepoškodí živou SQLite DB).
+            </div>
+
+            <div id="cloud-suggestions" class="cloud-suggestions"></div>
+
+            <div class="field">
+              <label for="cloud-folder-path">Cesta ke sdílené složce</label>
+              <div class="input-row">
+                <input type="text" id="cloud-folder-path" class="input" placeholder="C:\Users\...\OneDrive\AntigravitySync" />
+                <button class="btn btn-secondary btn-sm" id="btn-browse-cloud">Vybrat…</button>
+              </div>
+            </div>
+
+            <label class="toggle-row">
+              <input type="checkbox" id="cloud-redact" />
+              <span>Redigovat citlivé API klíče/tokeny před uložením do složky</span>
+            </label>
+
+            <div id="cloud-status-card" class="status-card">Vyber složku pro zobrazení stavu.</div>
+
+            <div class="action-stack">
+              <button id="btn-cloud-export" class="btn btn-primary">⬆️ Exportovat vybrané do cloudové složky</button>
+              <button id="btn-cloud-inspect" class="btn btn-accent">⬇️ Načíst ze složky &amp; Porovnat k importu</button>
+            </div>
+          </div>
+
+          <!-- TAB C: ZIP / ZAHESLOVANÝ BALÍČEK -->
+          <div id="transport-package" class="transport-body">
+            <div class="info-box">
+              Jeden přenosný soubor — ideální, když v práci nechceš připojovat cloud ani osobní GitHub. Šifrování: <strong id="crypto-backend-label">AES-256-GCM</strong>.
+            </div>
+
+            <div class="subcard">
+              <h3>Exportovat balíček z tohoto PC</h3>
+              <label class="toggle-row">
+                <input type="checkbox" id="pkg-encrypt" checked />
+                <span><strong>Zaheslovat balíček</strong> (AES-256-GCM, soubor <code>.agysync</code>)</span>
+              </label>
+              <div id="pkg-export-pw-wrap" class="field">
+                <label for="pkg-export-password">Heslo pro šifrování</label>
+                <input type="password" id="pkg-export-password" class="input" placeholder="Zadej silné heslo…" autocomplete="new-password" />
+              </div>
+              <label class="toggle-row">
+                <input type="checkbox" id="pkg-redact" />
+                <span>Redigovat citlivé API klíče/tokeny (u zaheslovaného balíčku obvykle není nutné)</span>
+              </label>
+              <button id="btn-pkg-export" class="btn btn-primary full-width">📦 Vytvořit a stáhnout balíček</button>
+            </div>
+
+            <div class="subcard">
+              <h3>Importovat balíček z druhého PC</h3>
+              <div id="dropzone" class="dropzone">
+                <input type="file" id="pkg-file-input" accept=".agysync,.zip" hidden />
+                <div class="dropzone-title">Přetáhni sem soubor <code>.agysync</code> nebo <code>.zip</code></div>
+                <div class="muted">nebo klikni pro výběr souboru</div>
+                <div id="pkg-file-name" class="file-picked hidden"></div>
+              </div>
+              <div class="field">
+                <label for="pkg-import-password">Heslo (pokud je balíček zaheslovaný)</label>
+                <input type="password" id="pkg-import-password" class="input" placeholder="Vyplň jen pro .agysync" autocomplete="current-password" />
+              </div>
+              <button id="btn-pkg-stage" class="btn btn-accent full-width">🔍 Otevřít a porovnat obsah balíčku</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- POHLED 2: AUTOMATICKÁ SYNCHRONIZACE NA POZADÍ                       -->
+    <!-- =================================================================== -->
+    <main id="view-autosync" class="view">
+      <div class="settings-grid">
+        <section class="panel">
+          <h2>⏱️ Automatická synchronizace na pozadí</h2>
+          <p class="muted">Aplikace může sama na pozadí kontrolovat změny a bezpečně synchronizovat vybrané položky mezi pracovním a domácím PC bez ručního klikání.</p>
+
+          <div class="subcard" style="margin-top: 12px;">
+            <label class="toggle-row">
+              <input type="checkbox" id="auto-enabled" />
+              <span><strong>Zapnout automatickou synchronizaci</strong> (běží v plánovači na pozadí)</span>
+            </label>
+
+            <div class="field">
+              <label for="auto-transport">Přenos pro automatickou synchronizaci</label>
+              <select id="auto-transport" class="input">
+                <option value="cloud">☁️ Cloudová složka (OneDrive / Google Drive / NAS – doporučeno)</option>
+                <option value="git">🐙 Soukromý GitHub / Git repozitář</option>
+              </select>
+              <div id="auto-target-hint" class="muted"></div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="auto-mode">Režim synchronizace</label>
+                <select id="auto-mode" class="input">
+                  <option value="bidirectional">🔄 Obousměrný chytrý 3-way sync (doporučeno)</option>
+                  <option value="export_only">⬆️ Jen automaticky odesílat z tohoto PC</option>
+                  <option value="import_only">⬇️ Jen automaticky stahovat na tento PC</option>
+                </select>
+              </div>
+              <div class="field" style="max-width: 190px;">
+                <label for="auto-interval">Interval kontroly</label>
+                <select id="auto-interval" class="input">
+                  <option value="5">Každých 5 minut</option>
+                  <option value="10">Každých 10 minut</option>
+                  <option value="15">Každých 15 minut</option>
+                  <option value="30">Každých 30 minut</option>
+                  <option value="60">Každou hodinu</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="toggle-row">
+              <input type="checkbox" id="auto-on-startup" checked />
+              <span>Synchronizovat ihned po startu Windows / spuštění aplikace</span>
+            </label>
+
+            <div class="info-box" style="margin-bottom: 10px;">
+              <strong>Bezpečnostní pojistka:</strong> Pravidla, skilly, pluginy, MCP, IDE i CLI se synchronizují vždy. Pokud máš vybrané i konverzace (SQLite DB) a Antigravity právě běží, jejich import se automaticky odloží na chvíli, kdy Antigravity zavřeš (případně proběhne hned po zapnutí PC ještě před spuštěním Antigravity).
+            </div>
+
+            <div class="action-row">
+              <button id="btn-auto-save" class="btn btn-primary">💾 Uložit nastavení automatiky</button>
+              <button id="btn-auto-run-now" class="btn btn-accent">▶️ Spustit auto-sync hned teď</button>
+            </div>
+          </div>
+
+          <div class="subcard">
+            <h3>Spouštění po přihlášení do Windows</h3>
+            <p class="muted">Přidá tichý skript do složky <em>Po spuštění (Startup)</em> — aplikace poběží úplně na pozadí bez černého okna konzole a nevyžaduje práva správce. Kdykoliv pak dvojklikneš na <code>spustit.bat</code>, otevře se už běžící instance.</p>
+            <label class="toggle-row">
+              <input type="checkbox" id="auto-win-startup" />
+              <span><strong>Spouštět Antigravity Sync automaticky po přihlášení do Windows</strong> (tiše na pozadí)</span>
+            </label>
+            <div class="action-row">
+              <button id="btn-shutdown-server" class="btn btn-danger btn-sm">⏹️ Ukončit běžící server</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Stav &amp; historie běhů</h2>
+              <p class="muted" id="auto-next-run">Plánovač čeká…</p>
+            </div>
+            <button id="btn-auto-refresh" class="btn btn-secondary btn-sm">↻ Obnovit</button>
+          </div>
+          <div id="auto-status-banner" class="status-card">Načítám stav automatické synchronizace…</div>
+          <div id="auto-logs-list" class="autosync-logs"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- POHLED 3: MAPOVÁNÍ CEST A NASTAVENÍ                                 -->
+    <!-- =================================================================== -->
+    <main id="view-settings" class="view">
+      <div class="settings-grid">
+        <section class="panel">
+          <h2>Mapování cest mezi PC</h2>
+          <p class="muted">Když máš v práci jiné uživatelské jméno Windows nebo jiný disk pro projekty, aplikace při importu automaticky upraví cesty v projektech, MCP a historii konverzací.</p>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="set-auto-remap" checked />
+            <span><strong>Automaticky přemapovat domovskou složku</strong> (např. <code>C:\Users\prace</code> → <code>C:\Users\doma</code>)</span>
+          </label>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="set-merge-mcp" checked />
+            <span><strong>Sloučit MCP servery při importu</strong> (zachová na cílovém PC nesynchronizované servery i lokální tokeny)</span>
+          </label>
+
+          <div class="field" style="max-width: 240px;">
+            <label for="set-backups-keep">Počet uchovávaných automatických záloh</label>
+            <input type="number" id="set-backups-keep" class="input" min="1" max="100" value="15" />
+          </div>
+
+          <h3>Vlastní pravidla nahrazování cest</h3>
+          <div id="mappings-list" class="mappings-list"></div>
+          <div class="action-row">
+            <button id="btn-add-mapping" class="btn btn-secondary btn-sm">+ Přidat pravidlo</button>
+            <button id="btn-save-settings" class="btn btn-primary btn-sm">💾 Uložit nastavení</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Diagnostika tohoto počítače</h2>
+          <p class="muted">Přehled detekovaných cest a nástrojů na tomto PC.</p>
+          <div id="diagnostics-box" class="diagnostics-box"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- POHLED 3: ZÁLOHY A OBNOVENÍ                                         -->
+    <!-- =================================================================== -->
+    <main id="view-backups" class="view">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Automatické zálohy před importem</h2>
+            <p class="muted">Před každým importem se automaticky uloží snímek všech měněných souborů do <code>~/.antigravity-sync/backups/</code>. Jedním klikem můžeš vše vrátit zpět.</p>
+          </div>
+          <button id="btn-refresh-backups" class="btn btn-secondary btn-sm">↻ Obnovit seznam</button>
+        </div>
+        <div id="backups-list" class="backups-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODÁL: POROVNÁNÍ A VÝBĚROVÝ IMPORT                                    -->
+  <!-- ===================================================================== -->
+  <div id="import-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="import-modal-title">Porovnání a výběrový import</h2>
+          <p id="import-modal-subtitle" class="muted"></p>
+        </div>
+        <button class="btn btn-ghost" id="btn-close-import">✕</button>
+      </div>
+
+      <div id="import-running-warning" class="alert alert-warn hidden"></div>
+
+      <div class="import-toolbar">
+        <div class="summary-pills" id="import-summary-pills"></div>
+        <div class="import-controls">
+          <button class="chip-btn" id="btn-imp-sel-changed">Vybrat nové + změněné</button>
+          <button class="chip-btn" id="btn-imp-sel-all">Vybrat vše</button>
+          <button class="chip-btn" id="btn-imp-sel-none">Zrušit vše</button>
+          <label class="inline-check"><input type="checkbox" id="imp-hide-same" /> Skrýt shodné</label>
+        </div>
+      </div>
+
+      <div id="import-items-list" class="import-items-list"></div>
+
+      <div id="import-result-box" class="import-result-box hidden"></div>
+
+      <div class="modal-footer">
+        <label class="inline-check" id="imp-force-wrap" style="display:none;">
+          <input type="checkbox" id="imp-allow-running" />
+          <span>Vynutit import konverzací i při spuštěném Antigravity</span>
+        </label>
+        <div class="footer-btns">
+          <button class="btn btn-secondary" id="btn-cancel-import">Zavřít</button>
+          <button class="btn btn-primary" id="btn-run-import">⬇️ Importovat vybrané (s auto-zálohou)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODÁL: DIFF NÁHLED                                                    -->
+  <!-- ===================================================================== -->
+  <div id="diff-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h2 id="diff-modal-title">Náhled rozdílů (Diff)</h2>
+        <button class="btn btn-ghost" id="btn-close-diff">✕</button>
+      </div>
+      <pre id="diff-content" class="diff-viewer"></pre>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btn-ok-diff">Zavřít</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

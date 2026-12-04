@@ -1,0 +1,1 @@
+"""Antigravity Sync backend package."""
