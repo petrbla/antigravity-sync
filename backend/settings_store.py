@@ -10,6 +10,7 @@ from typing import Any
 from .paths import AntigravityPaths
 
 DEFAULT_SETTINGS: dict[str, Any] = {
+    "language": "cs",
     "active_transport": "git",
     "selected_ids": [],
     "saved_presets": {},

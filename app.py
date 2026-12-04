@@ -43,6 +43,35 @@ from backend.transports import (
 
 APP_ROOT = Path(__file__).resolve().parent
 FRONTEND_DIR = APP_ROOT / "frontend"
+LOCALES_DIR = FRONTEND_DIR / "locales"
+
+
+def load_available_locales() -> tuple[list[dict[str, str]], dict[str, dict[str, Any]]]:
+    """Automaticky načte všechny překladové soubory frontend/locales/*.json."""
+    languages: list[dict[str, str]] = []
+    dictionaries: dict[str, dict[str, Any]] = {}
+    if not LOCALES_DIR.exists():
+        return languages, dictionaries
+
+    priority = {"cs": 0, "en": 1}
+    files = sorted(LOCALES_DIR.glob("*.json"), key=lambda p: (priority.get(p.stem.lower(), 99), p.stem.lower()))
+    for f in files:
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+            meta = data.get("_meta") or {}
+            code = str(meta.get("code") or f.stem).lower()
+            languages.append(
+                {
+                    "code": code,
+                    "label": str(meta.get("label") or code.upper()),
+                    "flag": str(meta.get("flag") or "🌐"),
+                    "dateLocale": str(meta.get("dateLocale") or code),
+                }
+            )
+            dictionaries[code] = data
+        except Exception:
+            continue
+    return languages, dictionaries
 
 
 class AppContext:
@@ -176,6 +205,11 @@ def make_handler(ctx: AppContext):
                 self._send_bytes(target.read_bytes(), ctype or "application/octet-stream")
                 return
 
+            if route == "/api/locales":
+                langs, dicts = load_available_locales()
+                self._send_json({"ok": True, "languages": langs, "locales": dicts})
+                return
+
             if route == "/api/health":
                 self._send_json({"ok": True, "app": "AntigravitySync", "pid": os.getpid()})
                 return
@@ -205,10 +239,13 @@ def make_handler(ctx: AppContext):
                 cloud_path_str = settings["cloud"].get("folder_path") or ""
                 cloud_info = cloud_status(Path(cloud_path_str)) if cloud_path_str else None
 
+                langs, dicts = load_available_locales()
                 self._send_json(
                     {
                         "ok": True,
                         "token": ctx.token,
+                        "languages": langs,
+                        "locales": dicts,
                         "machine": machine,
                         "inventory": inventory,
                         "settings": settings,
@@ -430,7 +467,8 @@ def make_handler(ctx: AppContext):
 
                 if route == "/api/autosync/autostart":
                     body = self._read_json()
-                    res = set_windows_autostart(bool(body.get("enabled")), ctx.paths)
+                    lang = ctx.settings.load().get("language", "cs")
+                    res = set_windows_autostart(bool(body.get("enabled")), ctx.paths, lang=lang)
                     self._send_json({**res, "autosync": ctx.scheduler.status()})
                     return
 

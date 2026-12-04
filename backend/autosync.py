@@ -42,8 +42,13 @@ def is_windows_autostart_enabled(paths: AntigravityPaths | None = None) -> bool:
     return _windows_startup_vbs_path(paths).exists()
 
 
-def set_windows_autostart(enabled: bool, paths: AntigravityPaths | None = None) -> dict[str, Any]:
+def set_windows_autostart(
+    enabled: bool,
+    paths: AntigravityPaths | None = None,
+    lang: str = "cs",
+) -> dict[str, Any]:
     vbs_path = _windows_startup_vbs_path(paths)
+    is_en = str(lang).lower().startswith("en")
     if not enabled:
         if vbs_path.exists():
             vbs_path.unlink(missing_ok=True)
@@ -51,7 +56,11 @@ def set_windows_autostart(enabled: bool, paths: AntigravityPaths | None = None) 
             "ok": True,
             "enabled": False,
             "path": str(vbs_path),
-            "message": "Automatické spouštění po startu Windows bylo vypnuto.",
+            "message": (
+                "Windows startup autolaunch has been disabled."
+                if is_en
+                else "Automatické spouštění po startu Windows bylo vypnuto."
+            ),
         }
 
     vbs_path.parent.mkdir(parents=True, exist_ok=True)
@@ -67,7 +76,11 @@ def set_windows_autostart(enabled: bool, paths: AntigravityPaths | None = None) 
         "ok": True,
         "enabled": True,
         "path": str(vbs_path),
-        "message": "Antigravity Sync se bude spouštět tiše na pozadí po přihlášení do Windows.",
+        "message": (
+            "Antigravity Sync will now start silently in the background on Windows login."
+            if is_en
+            else "Antigravity Sync se bude spouštět tiše na pozadí po přihlášení do Windows."
+        ),
     }
 
 
@@ -137,6 +150,7 @@ def run_autosync_cycle(
     auto_cfg = settings.get("autosync") or {}
     transport = auto_cfg.get("transport") or "cloud"
     mode = auto_cfg.get("mode") or "bidirectional"
+    is_en = str(settings.get("language") or "cs").lower().startswith("en")
 
     selected_ids: list[str] = list(settings.get("selected_ids") or [])
     local_inv = discover_all(paths)
@@ -196,7 +210,11 @@ def run_autosync_cycle(
                 transport,
                 mode,
                 ok=False,
-                message="Není nastavena cesta ke cloudové složce. Nastav ji prosím v záložce Cloud složka.",
+                message=(
+                    "No cloud folder path configured. Please set it in the Cloud Folder tab."
+                    if is_en
+                    else "Není nastavena cesta ke cloudové složce. Nastav ji prosím v záložce Cloud složka."
+                ),
                 logs=logs,
                 warnings=warnings,
             )
@@ -372,16 +390,20 @@ def run_autosync_cycle(
     state_store.save_hashes(scope_key, base_hashes)
 
     if imported_count == 0 and exported_count == 0 and not deferred_convs:
-        summary_msg = f"Vše je aktuální ({unchanged_count} shodných položek)."
+        summary_msg = (
+            f"Everything is up to date ({unchanged_count} unchanged items)."
+            if is_en
+            else f"Vše je aktuální ({unchanged_count} shodných položek)."
+        )
     else:
         parts = []
         if exported_count:
-            parts.append(f"odesláno {exported_count}")
+            parts.append(f"exported {exported_count}" if is_en else f"odesláno {exported_count}")
         if imported_count:
-            parts.append(f"staženo {imported_count}")
+            parts.append(f"imported {imported_count}" if is_en else f"staženo {imported_count}")
         if deferred_convs:
-            parts.append(f"odloženo {len(deferred_convs)} chatů")
-        summary_msg = "Hotovo: " + ", ".join(parts) + "."
+            parts.append(f"deferred {len(deferred_convs)} chats" if is_en else f"odloženo {len(deferred_convs)} chatů")
+        summary_msg = ("Done: " if is_en else "Hotovo: ") + ", ".join(parts) + "."
 
     return _finish_log(
         state_store,

@@ -14,7 +14,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from app import AppContext, make_handler
+from app import AppContext, FRONTEND_DIR, load_available_locales, make_handler
 from backend.autosync import (
     is_windows_autostart_enabled,
     run_autosync_cycle,
@@ -427,6 +427,26 @@ class AntigravitySyncTests(unittest.TestCase):
             as_off = set_windows_autostart(False, pc_home)
             self.assertFalse(as_off["enabled"])
             self.assertFalse(is_windows_autostart_enabled(pc_home))
+
+    def test_i18n_locales_parity_and_html_keys(self) -> None:
+        import re
+
+        langs, dicts = load_available_locales()
+        codes = [l["code"] for l in langs]
+        self.assertIn("cs", codes)
+        self.assertIn("en", codes)
+
+        cs_keys = set(dicts["cs"].keys())
+        en_keys = set(dicts["en"].keys())
+        self.assertEqual(cs_keys, en_keys, f"Rozdíl klíčů: {cs_keys ^ en_keys}")
+
+        html = (FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
+        used_keys = set(re.findall(r'data-i18n(?:-(?:html|placeholder|title))?="([^"]+)"', html))
+        self.assertGreater(len(used_keys), 40)
+        missing_cs = used_keys - cs_keys
+        missing_en = used_keys - en_keys
+        self.assertEqual(missing_cs, set(), f"Chybějící CS klíče z HTML: {missing_cs}")
+        self.assertEqual(missing_en, set(), f"Chybějící EN klíče z HTML: {missing_en}")
 
 
 if __name__ == "__main__":
