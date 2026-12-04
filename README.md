@@ -50,3 +50,6 @@ Lokální aplikace pro Windows, která umožňuje přehledně a bezpečně synch
 * **Bezpečnostní pojistky:** automatická záloha před každým importem s obnovením na jedno kliknutí, přemapování cest uživatelských profilů Windows (`C:\Users\prace` ↔ `C:\Users\doma`), detekce běžících procesů Antigravity a lokální server omezený na `127.0.0.1` s CSRF ochranou.
 
 **Spuštění:** dvojklikem na `spustit.bat` (nebo tiše na pozadí přes `spustit_na_pozadi.vbs`). Přepínač jazyka (🇨🇿 Čeština / 🇬🇧 English) najdeš přímo v pravém horním rohu aplikace.
+
+## License
+Released under the [MIT License](LICENSE).
